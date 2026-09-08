@@ -24,8 +24,12 @@ use super::{
 };
 use crate::util::{BenchmarkRun, CommonOpt, QueryResult, print_memory_stats};
 
+use arrow::datatypes::SchemaRef;
 use arrow::record_batch::RecordBatch;
 use arrow::util::pretty::{self, pretty_format_batches};
+use async_trait::async_trait;
+use datafusion::catalog::Session;
+use datafusion::common::Constraints;
 use datafusion::common::exec_err;
 use datafusion::datasource::file_format::FileFormat;
 use datafusion::datasource::file_format::csv::CsvFormat;
@@ -33,14 +37,17 @@ use datafusion::datasource::file_format::parquet::ParquetFormat;
 use datafusion::datasource::listing::{
     ListingOptions, ListingTable, ListingTableConfig, ListingTableUrl,
 };
-use datafusion::datasource::{MemTable, TableProvider};
+use datafusion::datasource::{MemTable, TableProvider, TableType};
 use datafusion::error::Result;
+use datafusion::execution::SessionState;
+use datafusion::physical_plan::ExecutionPlan;
 use datafusion::physical_plan::display::DisplayableExecutionPlan;
 use datafusion::physical_plan::{collect, displayable};
 use datafusion::prelude::*;
 use datafusion_common::instant::Instant;
 use datafusion_common::utils::get_available_parallelism;
 use datafusion_common::{DEFAULT_CSV_EXTENSION, DEFAULT_PARQUET_EXTENSION};
+use smart_migration::Reinitializable;
 
 use clap::Args;
 use log::info;
@@ -221,15 +228,18 @@ impl RunOpt {
             if self.mem_table {
                 println!("Loading table '{table}' into memory");
                 let start = Instant::now();
-                let memtable =
-                    MemTable::load(table_provider, Some(self.partitions()), &ctx.state())
-                        .await?;
+                let loaded = LoadedTable::load(
+                    table_provider,
+                    Some(self.partitions()),
+                    ctx.state(),
+                )
+                .await?;
                 println!(
                     "Loaded table '{}' into memory in {} ms",
                     table,
                     start.elapsed().as_millis()
                 );
-                ctx.register_table(*table, Arc::new(memtable))?;
+                ctx.register_table(*table, Arc::new(loaded))?;
             } else {
                 ctx.register_table(*table, table_provider)?;
             }
@@ -433,6 +443,91 @@ mod scale_factor_tests {
             resolve_scale_factor(Some(f64::INFINITY), Path::new("benchmarks/data"))
                 .is_err()
         );
+    }
+}
+
+/// A table `--mem-table` loaded, kept with what it was loaded from: a
+/// migration drops the batches and loads them again at the destination.
+///
+/// TODO: only the load site knows where a `MemTable` came from, which is
+/// why the annotation sits here in the benchmark. It should sit on
+/// `MemTable` itself and tell the tables apart by how they were made.
+#[derive(Debug, Reinitializable)]
+#[reinitializable(
+    saved = (Arc<dyn TableProvider>, Option<usize>, SessionState),
+    save = LoadedTable::source,
+    restore = LoadedTable::reload
+)]
+struct LoadedTable {
+    table: MemTable,
+    source: Arc<dyn TableProvider>,
+    partitions: Option<usize>,
+    state: SessionState,
+}
+
+impl LoadedTable {
+    async fn load(
+        source: Arc<dyn TableProvider>,
+        partitions: Option<usize>,
+        state: SessionState,
+    ) -> Result<Self> {
+        let table = MemTable::load(Arc::clone(&source), partitions, &state).await?;
+        Ok(LoadedTable {
+            table,
+            source,
+            partitions,
+            state,
+        })
+    }
+
+    fn source(self) -> (Arc<dyn TableProvider>, Option<usize>, SessionState) {
+        (
+            Arc::clone(&self.source),
+            self.partitions,
+            self.state.clone(),
+        )
+    }
+
+    fn reload(
+        (source, partitions, state): (
+            Arc<dyn TableProvider>,
+            Option<usize>,
+            SessionState,
+        ),
+    ) -> Self {
+        // Only the trigger thread may touch a reinitializable value while the
+        // flag is set, so the whole load runs on it: a runtime of its own.
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime for the reload")
+            .block_on(Self::load(source, partitions, state))
+            .expect("the table loads again")
+    }
+}
+
+#[async_trait]
+impl TableProvider for LoadedTable {
+    fn schema(&self) -> SchemaRef {
+        self.table.schema()
+    }
+
+    fn constraints(&self) -> Option<&Constraints> {
+        self.table.constraints()
+    }
+
+    fn table_type(&self) -> TableType {
+        self.table.table_type()
+    }
+
+    async fn scan(
+        &self,
+        state: &dyn Session,
+        projection: Option<&[usize]>,
+        filters: &[Expr],
+        limit: Option<usize>,
+    ) -> Result<Arc<dyn ExecutionPlan>> {
+        self.table.scan(state, projection, filters, limit).await
     }
 }
 
