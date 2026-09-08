@@ -67,6 +67,7 @@ parking_lot = { workspace = true }
 parquet = { workspace = true, optional = true }
 pin-project-lite = { workspace = true }
 rand = { workspace = true }
+smart-migration = { path = "../../../../smart-migration" }
 tempfile = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true, features = ["io"] }

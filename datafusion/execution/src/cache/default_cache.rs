@@ -18,6 +18,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use smart_migration::Reinitializable;
+
 use datafusion_common::TableReference;
 use datafusion_common::instant::Instant;
 use datafusion_common::{HashMap, Result};
@@ -166,6 +168,12 @@ impl<K: CacheKey, V: CacheValue> DefaultCacheState<K, V> {
 /// limit are rejected (and any prior entry under the same key is removed).
 /// When a TTL is configured, the expiration is stamped onto each entry at
 /// insertion time and checked lazily on access. Entries with size 0 are rejected.
+#[derive(Reinitializable)]
+#[reinitializable(
+    saved = (usize, Option<Duration>, Arc<dyn TimeProvider>, String),
+    save = DefaultCache::settings,
+    restore = DefaultCache::from_settings
+)]
 pub struct DefaultCache<K: CacheKey, V: CacheValue> {
     state: Mutex<DefaultCacheState<K, V>>,
     time_provider: Arc<dyn TimeProvider>,
@@ -203,6 +211,29 @@ impl<K: CacheKey, V: CacheValue> DefaultCache<K, V> {
     /// Number of bytes currently accounted for by live entries.
     pub fn memory_used(&self) -> usize {
         self.state.lock().unwrap().memory_used
+    }
+
+    fn settings(self) -> (usize, Option<Duration>, Arc<dyn TimeProvider>, String) {
+        let state = self.state.lock().unwrap();
+        (
+            state.memory_limit,
+            state.ttl,
+            Arc::clone(&self.time_provider),
+            self.name.clone(),
+        )
+    }
+
+    fn from_settings(
+        (memory_limit, ttl, time_provider, name): (
+            usize,
+            Option<Duration>,
+            Arc<dyn TimeProvider>,
+            String,
+        ),
+    ) -> Self {
+        Self::new_with_ttl(memory_limit, ttl)
+            .with_time_provider(time_provider)
+            .with_name(name)
     }
 }
 

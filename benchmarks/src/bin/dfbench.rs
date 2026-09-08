@@ -63,6 +63,7 @@ enum Options {
 // Main benchmark runner entrypoint
 #[tokio::main]
 pub async fn main() -> Result<()> {
+    smart_migration::init()?;
     env_logger::init();
 
     let cli = Cli::parse();
