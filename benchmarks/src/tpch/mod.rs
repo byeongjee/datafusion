@@ -24,6 +24,7 @@ use datafusion::{
     error::Result,
 };
 use std::fs;
+use std::path::Path;
 mod run;
 pub use run::RunOpt;
 
@@ -185,6 +186,20 @@ pub fn get_query_sql_for_scale_factor(
     query: usize,
     scale_factor: f64,
 ) -> Result<Vec<String>> {
+    get_query_sql_in(
+        &[Path::new("queries"), Path::new("benchmarks/queries")],
+        query,
+        scale_factor,
+    )
+}
+
+/// Get the SQL statements from the query file in the first of `dirs` that
+/// holds it.
+pub fn get_query_sql_in(
+    dirs: &[&Path],
+    query: usize,
+    scale_factor: f64,
+) -> Result<Vec<String>> {
     if !(scale_factor.is_finite() && scale_factor > 0.0) {
         return plan_err!(
             "invalid scale factor. Expected a positive finite value, got {scale_factor}"
@@ -192,12 +207,9 @@ pub fn get_query_sql_for_scale_factor(
     }
 
     if query > 0 && query < 23 {
-        let possibilities = vec![
-            format!("queries/q{query}.sql"),
-            format!("benchmarks/queries/q{query}.sql"),
-        ];
         let mut errors = vec![];
-        for filename in possibilities {
+        for dir in dirs {
+            let filename = dir.join(format!("q{query}.sql"));
             match fs::read_to_string(&filename) {
                 Ok(contents) => {
                     let contents = customize_query_sql(query, contents, scale_factor)?;
@@ -208,7 +220,7 @@ pub fn get_query_sql_for_scale_factor(
                         .map(|s| s.to_string())
                         .collect());
                 }
-                Err(e) => errors.push(format!("{filename}: {e}")),
+                Err(e) => errors.push(format!("{}: {e}", filename.display())),
             }
         }
         plan_err!("invalid query. Could not find query: {:?}", errors)

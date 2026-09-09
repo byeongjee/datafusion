@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::{
-    TPCH_QUERY_END_ID, TPCH_QUERY_START_ID, TPCH_TABLES, get_query_sql_for_scale_factor,
+    TPCH_QUERY_END_ID, TPCH_QUERY_START_ID, TPCH_TABLES, get_query_sql_for_scale_factor, get_query_sql_in,
     get_tbl_tpch_table_schema, get_tpch_table_schema, table_constraints,
 };
 use crate::util::{BenchmarkRun, CommonOpt, QueryResult, print_memory_stats};
@@ -29,7 +29,6 @@ use arrow::record_batch::RecordBatch;
 use arrow::util::pretty::{self, pretty_format_batches};
 use async_trait::async_trait;
 use datafusion::catalog::Session;
-use datafusion::common::Constraints;
 use datafusion::common::exec_err;
 use datafusion::datasource::file_format::FileFormat;
 use datafusion::datasource::file_format::csv::CsvFormat;
@@ -91,6 +90,11 @@ pub struct RunOpt {
     /// Load the data into a MemTable before executing the query
     #[arg(short = 'm', long = "mem-table")]
     mem_table: bool,
+
+    /// Directory holding the query files q1.sql to q22.sql; by default
+    /// `queries` or `benchmarks/queries` under the working directory
+    #[arg(long = "query-path")]
+    query_path: Option<PathBuf>,
 
     /// Path to machine readable output file
     #[arg(short = 'o', long = "output")]
@@ -179,7 +183,10 @@ impl RunOpt {
         // run benchmark
         let mut query_results = vec![];
 
-        let sql = &get_query_sql_for_scale_factor(query_id, scale_factor)?;
+        let sql = &match &self.query_path {
+            Some(dir) => get_query_sql_in(&[dir], query_id, scale_factor)?,
+            None => get_query_sql_for_scale_factor(query_id, scale_factor)?,
+        };
 
         for i in 0..self.iterations() {
             let start = Instant::now();
@@ -512,10 +519,6 @@ impl TableProvider for LoadedTable {
         self.table.schema()
     }
 
-    fn constraints(&self) -> Option<&Constraints> {
-        self.table.constraints()
-    }
-
     fn table_type(&self) -> TableType {
         self.table.table_type()
     }
@@ -578,6 +581,7 @@ mod tests {
             scale_factor: Some(1.0),
             file_format: "tbl".to_string(),
             mem_table: false,
+            query_path: None,
             output_path: None,
             disable_statistics: false,
             prefer_hash_join: true,
@@ -619,6 +623,7 @@ mod tests {
             scale_factor: Some(1.0),
             file_format: "tbl".to_string(),
             mem_table: false,
+            query_path: None,
             output_path: None,
             disable_statistics: false,
             prefer_hash_join: true,
