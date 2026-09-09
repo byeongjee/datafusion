@@ -24,6 +24,8 @@
 // https://github.com/apache/datafusion/issues/11143
 #![deny(clippy::clone_on_ref_ptr)]
 #![cfg_attr(test, allow(clippy::needless_pass_by_value))]
+// `#[derive(Reinitializable)]` writes a negative `SlotFree` impl.
+#![feature(negative_impls)]
 
 //! DataFusion execution configuration and runtime structures
 

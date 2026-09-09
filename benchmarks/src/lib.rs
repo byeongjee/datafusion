@@ -16,6 +16,10 @@
 // under the License.
 
 //! DataFusion benchmark runner
+
+// `#[derive(Reinitializable)]` writes a negative `SlotFree` impl.
+#![feature(negative_impls)]
+
 pub mod cancellation;
 pub mod clickbench;
 pub mod dict;
