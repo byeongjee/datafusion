@@ -30,6 +30,7 @@ use arrow::util::pretty::{self, pretty_format_batches};
 use async_trait::async_trait;
 use datafusion::catalog::Session;
 use datafusion::common::exec_err;
+use datafusion::common::Constraints;
 use datafusion::datasource::file_format::FileFormat;
 use datafusion::datasource::file_format::csv::CsvFormat;
 use datafusion::datasource::file_format::parquet::ParquetFormat;
@@ -521,6 +522,10 @@ impl TableProvider for LoadedTable {
 
     fn table_type(&self) -> TableType {
         self.table.table_type()
+    }
+
+    fn constraints(&self) -> Option<&Constraints> {
+        self.table.constraints()
     }
 
     async fn scan(
