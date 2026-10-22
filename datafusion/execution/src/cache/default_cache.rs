@@ -18,7 +18,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use smart_migration::Reinitializable;
+use sweep::Reinitializable;
 
 use datafusion_common::TableReference;
 use datafusion_common::instant::Instant;
@@ -170,9 +170,9 @@ impl<K: CacheKey, V: CacheValue> DefaultCacheState<K, V> {
 /// insertion time and checked lazily on access. Entries with size 0 are rejected.
 #[derive(Reinitializable)]
 #[reinitializable(
-    saved = (usize, Option<Duration>, Arc<dyn TimeProvider>, String),
-    save = DefaultCache::settings,
-    restore = DefaultCache::from_settings
+    swept = (usize, Option<Duration>, Arc<dyn TimeProvider>, String),
+    sweep = DefaultCache::settings,
+    reinitialize = DefaultCache::from_settings
 )]
 pub struct DefaultCache<K: CacheKey, V: CacheValue> {
     state: Mutex<DefaultCacheState<K, V>>,

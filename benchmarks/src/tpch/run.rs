@@ -47,7 +47,7 @@ use datafusion::prelude::*;
 use datafusion_common::instant::Instant;
 use datafusion_common::utils::get_available_parallelism;
 use datafusion_common::{DEFAULT_CSV_EXTENSION, DEFAULT_PARQUET_EXTENSION};
-use smart_migration::Reinitializable;
+use sweep::Reinitializable;
 
 use clap::Args;
 use log::info;
@@ -462,9 +462,9 @@ mod scale_factor_tests {
 /// `MemTable` itself and tell the tables apart by how they were made.
 #[derive(Debug, Reinitializable)]
 #[reinitializable(
-    saved = (Arc<dyn TableProvider>, Option<usize>, SessionState),
-    save = LoadedTable::source,
-    restore = LoadedTable::reload
+    swept = (Arc<dyn TableProvider>, Option<usize>, SessionState),
+    sweep = LoadedTable::source,
+    reinitialize = LoadedTable::reload
 )]
 struct LoadedTable {
     table: MemTable,
