@@ -18,7 +18,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use sweep::Reinitializable;
+use reinit::Reinit;
 
 use datafusion_common::TableReference;
 use datafusion_common::instant::Instant;
@@ -168,11 +168,11 @@ impl<K: CacheKey, V: CacheValue> DefaultCacheState<K, V> {
 /// limit are rejected (and any prior entry under the same key is removed).
 /// When a TTL is configured, the expiration is stamped onto each entry at
 /// insertion time and checked lazily on access. Entries with size 0 are rejected.
-#[derive(Reinitializable)]
-#[reinitializable(
-    swept = (usize, Option<Duration>, Arc<dyn TimeProvider>, String),
-    sweep = DefaultCache::settings,
-    reinitialize = DefaultCache::from_settings
+#[derive(Reinit)]
+#[reinit(
+    discarded = (usize, Option<Duration>, Arc<dyn TimeProvider>, String),
+    discard = DefaultCache::settings,
+    rebuild = DefaultCache::from_settings
 )]
 pub struct DefaultCache<K: CacheKey, V: CacheValue> {
     state: Mutex<DefaultCacheState<K, V>>,

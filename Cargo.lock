@@ -1795,10 +1795,10 @@ dependencies = [
  "parquet",
  "rand 0.9.4",
  "regex",
+ "reinit",
  "serde",
  "serde_json",
  "snmalloc-rs",
- "sweep",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -2150,7 +2150,7 @@ dependencies = [
  "parquet",
  "pin-project-lite",
  "rand 0.9.4",
- "sweep",
+ "reinit",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -5259,6 +5259,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "reinit"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "parking_lot",
+ "reinit-macros",
+ "signal-hook",
+]
+
+[[package]]
+name = "reinit-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.4",
+]
+
+[[package]]
 name = "relative-path"
 version = "1.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6079,25 +6098,6 @@ name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
-
-[[package]]
-name = "sweep"
-version = "0.1.0"
-dependencies = [
- "libc",
- "parking_lot",
- "signal-hook",
- "sweep-macros",
-]
-
-[[package]]
-name = "sweep-macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.4",
-]
 
 [[package]]
 name = "syn"

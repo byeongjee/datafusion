@@ -63,7 +63,7 @@ enum Options {
 // Main benchmark runner entrypoint
 #[tokio::main]
 pub async fn main() -> Result<()> {
-    sweep::start_signal_trigger()?;
+    reinit::start_signal_trigger()?;
     env_logger::init();
 
     let cli = Cli::parse();

@@ -47,7 +47,7 @@ use datafusion::prelude::*;
 use datafusion_common::instant::Instant;
 use datafusion_common::utils::get_available_parallelism;
 use datafusion_common::{DEFAULT_CSV_EXTENSION, DEFAULT_PARQUET_EXTENSION};
-use sweep::Reinitializable;
+use reinit::Reinit;
 
 use clap::Args;
 use log::info;
@@ -460,11 +460,11 @@ mod scale_factor_tests {
 /// TODO: only the load site knows where a `MemTable` came from, which is
 /// why the annotation sits here in the benchmark. It should sit on
 /// `MemTable` itself and tell the tables apart by how they were made.
-#[derive(Debug, Reinitializable)]
-#[reinitializable(
-    swept = (Arc<dyn TableProvider>, Option<usize>, SessionState),
-    sweep = LoadedTable::source,
-    reinitialize = LoadedTable::reload
+#[derive(Debug, Reinit)]
+#[reinit(
+    discarded = (Arc<dyn TableProvider>, Option<usize>, SessionState),
+    discard = LoadedTable::source,
+    rebuild = LoadedTable::reload
 )]
 struct LoadedTable {
     table: MemTable,
